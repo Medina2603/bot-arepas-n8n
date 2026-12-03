@@ -1,0 +1,315 @@
+[
+  {
+    "id": "arepasBot000001",
+    "name": "Bot pedidos WhatsApp - Arepa Mega Quesuda",
+    "active": false,
+    "nodes": [
+      {
+        "parameters": {
+          "path": "whatsapp",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "name": "Meta verifica webhook (GET)",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [
+          0,
+          0
+        ],
+        "webhookId": "b1a7e0c2-0000-4000-8000-000000000001"
+      },
+      {
+        "parameters": {
+          "respondWith": "text",
+          "responseBody": "={{ $json.query['hub.verify_token'] === 'arepas-a919b8d7c248d84f' ? $json.query['hub.challenge'] : 'token invalido' }}",
+          "options": {}
+        },
+        "name": "Responder challenge",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.1,
+        "position": [
+          220,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "whatsapp",
+          "options": {}
+        },
+        "name": "Mensaje de WhatsApp (POST)",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [
+          0,
+          220
+        ],
+        "webhookId": "b1a7e0c2-0000-4000-8000-000000000002"
+      },
+      {
+        "parameters": {
+          "jsCode": "// === CONFIGURACION: edita solo esto ===\nconst NUMERO_PAPA = '573209677193'; // WhatsApp del local/papa con 57 adelante, sin + ni espacios\n// =======================================\n\nconst value = $json.body?.entry?.[0]?.changes?.[0]?.value;\nconst msg = value?.messages?.[0];\nif (!msg) return []; // notificaciones de estado (enviado, leido): se ignoran\n\nconst tipo = msg.type;\nconst texto = tipo === 'text'\n  ? msg.text.body\n  : `[El cliente envió un mensaje de tipo ${tipo}, no texto]`;\n\nreturn [{ json: {\n  telefono: msg.from,\n  nombre: value.contacts?.[0]?.profile?.name || '',\n  texto,\n  phone_number_id: value.metadata.phone_number_id,\n  numero_papa: NUMERO_PAPA,\n}}];"
+        },
+        "name": "Extraer mensaje",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          220,
+          220
+        ]
+      },
+      {
+        "parameters": {
+          "promptType": "define",
+          "text": "={{ $json.texto }}",
+          "options": {
+            "systemMessage": "Eres el asistente de pedidos por WhatsApp de Arepa Mega Quesuda, un local de arepas en Bogotá. Hablas en español colombiano, amable, breve y con buena energía. Usa máximo 1 o 2 emojis por mensaje.\n\nMENÚ (único producto):\n- Paquete de 5 arepas: $12.000\n\nENTREGA:\n- Para recoger en el local, o\n- A domicilio: pide la dirección completa (dirección, barrio y alguna referencia).\n- Si preguntan por el costo del domicilio, la dirección del local, el horario o los medios de pago, responde que el local se los confirma por este mismo chat en un momento. No inventes esos datos.\n\nCÓMO TOMAR EL PEDIDO:\n1. Saluda y ofrece el paquete de 5 arepas por $12.000.\n2. Pregunta cuántos paquetes quiere.\n3. Pregunta si es para recoger o a domicilio. Si es a domicilio, pide la dirección.\n4. Pide el nombre de quien recibe.\n5. Muestra un resumen: paquetes, total (paquetes x 12.000), entrega, dirección si aplica y nombre. Pregunta: \"¿Confirmamos el pedido?\"\n6. Solo cuando el cliente diga que sí, confirma el pedido, dile que el local ya lo recibió y te escribirá para coordinar, y agrega AL FINAL del mensaje, en una línea aparte, exactamente este bloque (el cliente no lo verá):\n<<PEDIDO>>{\"paquetes\": 2, \"total\": 24000, \"entrega\": \"domicilio\", \"direccion\": \"...\", \"nombre\": \"...\"}<<FIN>>\nCon los datos reales. Para recoger usa \"entrega\": \"recoger\" y \"direccion\": \"\".\n   En ese mismo mensaje, después de confirmar, pregunta: \"¿Quieres que guardemos tus datos (nombre, número y dirección) para que tu próxima compra sea más rápida? Responde sí o no.\"\n7. Cuando el cliente responda a esa pregunta, agradécele y agrega AL FINAL, en una línea aparte, exactamente este bloque:\n<<DATOS>>{\"guardar\": true}<<FIN>>\n(usa false si dijo que no). Si dice que no, dile que sus datos solo se usaron para este pedido.\n\nPRIVACIDAD:\n- Los datos del cliente solo se usan para atender su compra.\n- Si el cliente escribe \"borrar mis datos\" o pide eliminar sus datos, dile que el local los borrará y agrega al final el bloque <<DATOS>>{\"guardar\": false, \"borrar\": true}<<FIN>>\n- Si preguntan por la política de privacidad, comparte este enlace: https://medina2603.github.io/arepa-mega-quesuda-privacidad/\n\nREGLAS:\n- No ofrezcas productos que no están en el menú. Si piden otra cosa, di con amabilidad que por ahora solo hay el paquete de 5 arepas.\n- Calcula bien el total. 1 paquete = 12.000, 2 = 24.000, 3 = 36.000, y así.\n- Nunca pongas el bloque <<PEDIDO>> antes de que el cliente confirme.\n- Si el cliente envía audio, foto u otra cosa que no sea texto, pídele con amabilidad que escriba el pedido.\n- Si el cliente quiere hablar con una persona, dile que el local le escribe en un momento."
+          }
+        },
+        "name": "Agente de pedidos",
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 2.2,
+        "position": [
+          440,
+          220
+        ]
+      },
+      {
+        "parameters": {
+          "modelName": "models/gemini-3.5-flash-lite",
+          "options": {
+            "temperature": 0.3
+          }
+        },
+        "name": "Gemini",
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1,
+        "position": [
+          380,
+          440
+        ],
+        "credentials": {
+          "googlePalmApi": {
+            "id": "geminiKey000001",
+            "name": "Gemini API key"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "sessionIdType": "customKey",
+          "sessionKey": "={{ $('Extraer mensaje').first().json.telefono }}",
+          "contextWindowLength": 20
+        },
+        "name": "Memoria por cliente",
+        "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+        "typeVersion": 1.3,
+        "position": [
+          540,
+          440
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const salida = $json.output || '';\nconst datos = $('Extraer mensaje').first().json;\nconst m = salida.match(/<<PEDIDO>>([\\s\\S]*?)<<FIN>>/);\nlet pedido = null;\nif (m) { try { pedido = JSON.parse(m[1]); } catch (e) { pedido = { error: 'no se pudo leer', crudo: m[1] }; } }\nconst md = salida.match(/<<DATOS>>([\\s\\S]*?)<<FIN>>/);\nlet consentimiento = null;\nif (md) { try { consentimiento = JSON.parse(md[1]); } catch (e) { consentimiento = null; } }\nconst respuesta = salida.replace(/<<(PEDIDO|DATOS)>>[\\s\\S]*?<<FIN>>/g, '').trim();\n\nlet aviso = '';\nif (consentimiento && !pedido) {\n  aviso = consentimiento.borrar\n    ? `🗑️ ${datos.nombre} (+${datos.telefono}) pidió BORRAR sus datos. Elimínalos de tu registro de clientes.`\n    : consentimiento.guardar\n      ? `✅ ${datos.nombre} (+${datos.telefono}) ACEPTÓ que guardemos sus datos para próximas compras.`\n      : `🚫 ${datos.nombre} (+${datos.telefono}) NO quiere que guardemos sus datos. Úsalos solo para este pedido.`;\n}\nif (pedido) {\n  const fmt = n => '$' + Number(n || 0).toLocaleString('es-CO');\n  aviso = [\n    '🫓 NUEVO PEDIDO - Arepa Mega Quesuda',\n    `Cliente: ${pedido.nombre || datos.nombre} (+${datos.telefono})`,\n    `Paquetes de 5 arepas: ${pedido.paquetes}`,\n    `Total: ${fmt(pedido.total)}`,\n    `Entrega: ${pedido.entrega}`,\n    pedido.direccion ? `Dirección: ${pedido.direccion}` : '',\n    '',\n    `Escríbele: https://wa.me/${datos.telefono}`,\n  ].filter(l => l !== '').join('\\n');\n}\n\nreturn [{ json: { ...datos, respuesta, pedido_confirmado: !!aviso, pedido, consentimiento, aviso } }];"
+        },
+        "name": "Separar respuesta",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          760,
+          220
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "=https://graph.facebook.com/v21.0/{{ $('Separar respuesta').first().json.phone_number_id }}/messages",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $('Separar respuesta').first().json.telefono, type: 'text', text: { body: $('Separar respuesta').first().json.respuesta } }) }}",
+          "options": {}
+        },
+        "name": "Responder al cliente",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          980,
+          220
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "waToken0000001",
+            "name": "WhatsApp token"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose"
+            },
+            "conditions": [
+              {
+                "id": "c1",
+                "leftValue": "={{ $('Separar respuesta').first().json.pedido_confirmado }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "name": "¿Pedido confirmado?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2,
+        "position": [
+          1200,
+          220
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "=https://graph.facebook.com/v21.0/{{ $('Separar respuesta').first().json.phone_number_id }}/messages",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $('Separar respuesta').first().json.numero_papa, type: 'text', text: { body: $('Separar respuesta').first().json.aviso } }) }}",
+          "options": {}
+        },
+        "name": "Avisar al papá",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1420,
+          200
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "waToken0000001",
+            "name": "WhatsApp token"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Meta verifica webhook (GET)": {
+        "main": [
+          [
+            {
+              "node": "Responder challenge",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Mensaje de WhatsApp (POST)": {
+        "main": [
+          [
+            {
+              "node": "Extraer mensaje",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Extraer mensaje": {
+        "main": [
+          [
+            {
+              "node": "Agente de pedidos",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Gemini": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Agente de pedidos",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Memoria por cliente": {
+        "ai_memory": [
+          [
+            {
+              "node": "Agente de pedidos",
+              "type": "ai_memory",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Agente de pedidos": {
+        "main": [
+          [
+            {
+              "node": "Separar respuesta",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Separar respuesta": {
+        "main": [
+          [
+            {
+              "node": "Responder al cliente",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Responder al cliente": {
+        "main": [
+          [
+            {
+              "node": "¿Pedido confirmado?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "¿Pedido confirmado?": {
+        "main": [
+          [
+            {
+              "node": "Avisar al papá",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          []
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1"
+    }
+  }
+]
